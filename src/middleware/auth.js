@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { HttpError } from './errors.js';
 
-export const ROLES = ['administrador', 'vigilante'];
+export const ROLES = ['administrador', 'vigilante', 'supervisor'];
 
 // Normaliza el rol por si viene como "admin" u otros formatos
 export const normalizarRol = (r) => {
@@ -49,4 +49,4 @@ export const requireRol = (...permitidos) => (req, res, next) =>
     ? next()
     : next(new HttpError(403, `Solo ${permitidos.join(' o ')} pueden hacer esto`));
 
-export const esGestion = (user) => user?.rol === 'administrador';
+export const esGestion = (user) => ['administrador', 'supervisor'].includes(user?.rol);

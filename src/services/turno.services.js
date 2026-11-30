@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Turno, { ESTADOS_TURNO } from '../model/turno.model.js';
+import User from '../model/user.model.js';
 import { HttpError } from '../middleware/errors.js';
 
 const validarId = (id) => {
@@ -7,7 +8,25 @@ const validarId = (id) => {
   return String(id);
 };
 
-export const crearTurno = async (body, userId = null) => {
+const validarEmpleadoVigilante = async (empleadoId, requester) => {
+  if (requester?.rol !== 'supervisor') return;
+  const empleado = await User.findById(empleadoId).select('rol');
+  if (!empleado) throw new HttpError(404, 'Empleado no encontrado');
+  if (empleado.rol !== 'vigilante') {
+    throw new HttpError(403, "Los supervisores solo pueden gestionar turnos de usuarios con rol 'vigilante'");
+  }
+};
+
+const validarTurnoDeVigilante = async (turnoId, requester) => {
+  if (requester?.rol !== 'supervisor') return;
+  const turno = await Turno.findById(turnoId).populate('empleado', 'rol');
+  if (!turno) throw new HttpError(404, 'Turno no encontrado');
+  if (turno.empleado?.rol !== 'vigilante') {
+    throw new HttpError(403, "Los supervisores solo pueden gestionar turnos de usuarios con rol 'vigilante'");
+  }
+};
+
+export const crearTurno = async (body, userId = null, requester = null) => {
   const { conjunto, empleado, puesto_vigilancia, fecha, hora_inicio, hora_fin, estado, observaciones } = body || {};
 
   const empleadoId = empleado || userId;
@@ -18,6 +37,7 @@ export const crearTurno = async (body, userId = null) => {
   validarId(conjunto);
   validarId(empleadoId);
   validarId(puesto_vigilancia);
+  await validarEmpleadoVigilante(empleadoId, requester);
 
   const estadoTurno = estado && ESTADOS_TURNO.includes(estado) ? estado : 'activo';
 
@@ -65,11 +85,16 @@ export const obtenerTurno = async (id) => {
   return t;
 };
 
-export const actualizarTurno = async (id, body) => {
+export const actualizarTurno = async (id, body, requester = null) => {
   validarId(id);
+  await validarTurnoDeVigilante(id, requester);
+
   const datos = {};
   if (body.conjunto) datos.conjunto = validarId(body.conjunto);
-  if (body.empleado) datos.empleado = validarId(body.empleado);
+  if (body.empleado) {
+    datos.empleado = validarId(body.empleado);
+    await validarEmpleadoVigilante(datos.empleado, requester);
+  }
   if (body.puesto_vigilancia) datos.puesto_vigilancia = validarId(body.puesto_vigilancia);
   if (body.fecha) datos.fecha = new Date(body.fecha);
   if (body.hora_inicio) datos.hora_inicio = new Date(body.hora_inicio);
@@ -89,8 +114,10 @@ export const actualizarTurno = async (id, body) => {
   return t;
 };
 
-export const finalizarTurno = async (id) => {
+export const finalizarTurno = async (id, requester = null) => {
   validarId(id);
+  await validarTurnoDeVigilante(id, requester);
+
   const t = await Turno.findByIdAndUpdate(
     id, 
     { estado: 'finalizado', hora_fin: new Date() }, 
@@ -104,8 +131,11 @@ export const finalizarTurno = async (id) => {
   return t;
 };
 
-export const eliminarTurno = async (id) => {
-  const t = await Turno.findByIdAndDelete(validarId(id));
+export const eliminarTurno = async (id, requester = null) => {
+  validarId(id);
+  await validarTurnoDeVigilante(id, requester);
+
+  const t = await Turno.findByIdAndDelete(id);
   if (!t) throw new HttpError(404, 'Turno no encontrado');
   return t;
 };

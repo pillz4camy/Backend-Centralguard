@@ -1,12 +1,30 @@
 import mongoose from 'mongoose';
 import User, { ROLES_USUARIO } from '../model/user.model.js';
 import { HttpError } from '../middleware/errors.js';
+import { normalizarRol } from '../middleware/auth.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 const validarId = (id) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'El id no es válido');
   return String(id);
+};
+
+const validarRolPermitido = (rol) => {
+  const rolNormalizado = normalizarRol(rol);
+  if (!ROLES_USUARIO.includes(rolNormalizado)) {
+    throw new HttpError(400, "Rol inválido. Solo se permite 'administrador', 'vigilante' o 'supervisor'");
+  }
+  return rolNormalizado;
+};
+
+const validarObjetivoSupervisor = async (id, requester) => {
+  const usuario = await User.findById(id);
+  if (!usuario) throw new HttpError(404, 'Usuario no encontrado');
+  if (requester?.rol === 'supervisor' && usuario.rol !== 'vigilante') {
+    throw new HttpError(403, "Los supervisores solo pueden gestionar usuarios con rol 'vigilante'");
+  }
+  return usuario;
 };
 
 export const registrar = async (body, esAdmin = false) => {
@@ -25,9 +43,8 @@ export const registrar = async (body, esAdmin = false) => {
 
   const passwordHash = await bcrypt.hash(contrasenia, 10);
 
-  // Asignación de rol: solo existen 'administrador' y 'vigilante'. Por defecto 'vigilante'.
-  const rolLimpio = rol ? String(rol).trim().toLowerCase() : '';
-  const rolNormalizado = rolLimpio === 'admin' ? 'administrador' : rolLimpio;
+  // Asignación de rol: 'administrador', 'vigilante' o 'supervisor'. Por defecto 'vigilante'.
+  const rolNormalizado = rol ? normalizarRol(rol) : '';
   const rolAsignado = ROLES_USUARIO.includes(rolNormalizado) ? rolNormalizado : 'vigilante';
 
   let telefonoData;
@@ -97,22 +114,28 @@ export const perfil = async (id) => {
   return u;
 };
 
-export const listar = async (query = {}) => {
+export const listar = async (query = {}, requester = null) => {
   const filtro = {};
+  const esSupervisor = requester?.rol === 'supervisor';
+
   if (query.rol) {
-    const rolNormalizado = String(query.rol).trim().toLowerCase() === 'admin' ? 'administrador' : String(query.rol).trim().toLowerCase();
-    if (!ROLES_USUARIO.includes(rolNormalizado)) {
-      throw new HttpError(400, "Rol inválido. Solo se permite 'administrador' o 'vigilante'");
+    const rolNormalizado = validarRolPermitido(query.rol);
+    if (esSupervisor && rolNormalizado !== 'vigilante') {
+      throw new HttpError(403, "Los supervisores solo pueden consultar usuarios con rol 'vigilante'");
     }
     filtro.rol = rolNormalizado;
+  } else if (esSupervisor) {
+    filtro.rol = 'vigilante';
   }
   if (query.activo !== undefined) filtro.activo = query.activo === 'true';
 
   return User.find(filtro).select('-contrasenia').sort({ createdAt: -1 });
 };
 
-export const actualizar = async (id, body) => {
+export const actualizar = async (id, body, requester = null) => {
   validarId(id);
+  await validarObjetivoSupervisor(id, requester);
+
   const datos = {};
   if (body.nombre) datos.nombre = body.nombre.trim();
   if (body.apellido) datos.apellido = body.apellido.trim();
@@ -137,10 +160,9 @@ export const actualizar = async (id, body) => {
   }
   if (body.activo !== undefined) datos.activo = Boolean(body.activo);
   if (body.rol) {
-    const rolLimpio = String(body.rol).trim().toLowerCase();
-    const rolNormalizado = rolLimpio === 'admin' ? 'administrador' : rolLimpio;
-    if (!ROLES_USUARIO.includes(rolNormalizado)) {
-      throw new HttpError(400, "Rol inválido. Solo se permite 'administrador' o 'vigilante'");
+    const rolNormalizado = validarRolPermitido(body.rol);
+    if (requester?.rol === 'supervisor' && rolNormalizado !== 'vigilante') {
+      throw new HttpError(403, "Los supervisores no pueden asignar roles distintos a 'vigilante'");
     }
     datos.rol = rolNormalizado;
   }
@@ -151,8 +173,11 @@ export const actualizar = async (id, body) => {
   return u;
 };
 
-export const eliminar = async (id) => {
-  const u = await User.findByIdAndDelete(validarId(id));
+export const eliminar = async (id, requester = null) => {
+  validarId(id);
+  await validarObjetivoSupervisor(id, requester);
+
+  const u = await User.findByIdAndDelete(id);
   if (!u) throw new HttpError(404, 'Usuario no encontrado');
   return u;
 };

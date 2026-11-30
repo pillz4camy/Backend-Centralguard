@@ -33,7 +33,7 @@ export const swaggerSpec = {
           documento: { type: 'string', example: '123123' },
           correo: { type: 'string', format: 'email', example: 'admin@centralguard.com' },
           contrasenia: { type: 'string', example: '123456' },
-          rol: { type: 'string', enum: ['administrador', 'vigilante'], example: 'administrador' },
+          rol: { type: 'string', enum: ['administrador', 'vigilante', 'supervisor'], example: 'administrador' },
           telefono: {
             type: 'object',
             properties: {
@@ -130,7 +130,7 @@ export const swaggerSpec = {
     },
     '/api/users': {
       post: {
-        summary: 'Crear usuario (Administrador o Vigilante)',
+        summary: 'Crear usuario (Administrador, Supervisor o Vigilante)',
         tags: ['Usuarios & Autenticación'],
         requestBody: {
           required: true,
@@ -142,17 +142,17 @@ export const swaggerSpec = {
         }
       },
       get: {
-        summary: 'Listar usuarios registrados (Solo Administrador)',
+        summary: 'Listar usuarios registrados (Administrador o Supervisor solo vigilantes)',
         security: [{ bearerAuth: [] }],
         tags: ['Usuarios & Autenticación'],
         parameters: [
-          { name: 'rol', in: 'query', schema: { type: 'string', enum: ['administrador', 'vigilante'] } },
+          { name: 'rol', in: 'query', schema: { type: 'string', enum: ['administrador', 'vigilante', 'supervisor'] } },
           { name: 'activo', in: 'query', schema: { type: 'boolean' } }
         ],
         responses: {
           200: { description: 'Lista de usuarios' },
           401: { description: 'No autenticado' },
-          403: { description: 'Solo administrador' }
+          403: { description: 'Solo administrador o supervisor (solo vigilantes)' }
         }
       }
     },
@@ -183,7 +183,7 @@ export const swaggerSpec = {
     },
     '/api/users/{id}': {
       put: {
-        summary: 'Actualizar usuario completo (Solo Administrador)',
+        summary: 'Actualizar usuario completo (Administrador o Supervisor solo vigilantes)',
         security: [{ bearerAuth: [] }],
         tags: ['Usuarios & Autenticación'],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
@@ -195,12 +195,12 @@ export const swaggerSpec = {
           200: { description: 'Usuario actualizado' },
           400: { description: 'Falta de campo obligatorio o datos inválidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           401: { description: 'Sin token de autenticación', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
-          403: { description: 'Solo administrador', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          403: { description: 'Solo administrador o supervisor (solo vigilantes)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           404: { description: 'Usuario no encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         }
       },
       patch: {
-        summary: 'Actualizar usuario parcialmente (Solo Administrador)',
+        summary: 'Actualizar usuario parcialmente (Administrador o Supervisor solo vigilantes)',
         security: [{ bearerAuth: [] }],
         tags: ['Usuarios & Autenticación'],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
@@ -208,19 +208,19 @@ export const swaggerSpec = {
           200: { description: 'Usuario actualizado parcialmente' },
           400: { description: 'ID o campos inválidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           401: { description: 'Sin token de autenticación', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
-          403: { description: 'Solo administrador', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          403: { description: 'Solo administrador o supervisor (solo vigilantes)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           404: { description: 'Usuario no encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         }
       },
       delete: {
-        summary: 'Eliminar usuario (Solo Administrador)',
+        summary: 'Eliminar usuario (Administrador o Supervisor solo vigilantes)',
         security: [{ bearerAuth: [] }],
         tags: ['Usuarios & Autenticación'],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           200: { description: 'Usuario eliminado' },
           401: { description: 'Sin token de autenticación', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
-          403: { description: 'Solo administrador', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          403: { description: 'Solo administrador o supervisor (solo vigilantes)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           404: { description: 'Usuario no encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         }
       }
@@ -257,7 +257,7 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Lista de turnos' } }
       },
       post: {
-        summary: 'Registrar nuevo turno (Solo Administrador)',
+        summary: 'Registrar nuevo turno (Administrador o Supervisor para vigilantes)',
         security: [{ bearerAuth: [] }],
         tags: ['Turnos'],
         requestBody: {
