@@ -1,7 +1,7 @@
 import { Schema, model } from 'mongoose';
 
 export const ROLES_USUARIO = ['administrador', 'vigilante', 'supervisor'];
-git export const TIPOS_DOCUMENTO = ['CC', 'CE', 'PASAPORTE', 'PEP'];
+export const TIPOS_DOCUMENTO = ['CC', 'CE', 'PASAPORTE', 'PEP'];
 
 const userSchema = new Schema(
   {
