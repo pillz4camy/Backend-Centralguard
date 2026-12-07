@@ -28,7 +28,7 @@ const validarObjetivoSupervisor = async (id, requester) => {
 };
 
 export const registrar = async (body, esAdmin = false) => {
-  const { nombre, apellido, correo, contrasenia, documento, telefono, rol } = body || {};
+  const { nombre, apellido, correo, contrasenia, documento, telefono, rol, estado_registro } = body || {};
 
   const docNumero = typeof documento === 'object' ? documento?.numero : documento;
   const docTipo = typeof documento === 'object' ? (documento?.tipo || 'CC') : 'CC';
@@ -46,6 +46,12 @@ export const registrar = async (body, esAdmin = false) => {
   // Asignación de rol: 'administrador', 'vigilante' o 'supervisor'. Por defecto 'vigilante'.
   const rolNormalizado = rol ? normalizarRol(rol) : '';
   const rolAsignado = ROLES_USUARIO.includes(rolNormalizado) ? rolNormalizado : 'vigilante';
+
+  const esPendiente = !esAdmin && estado_registro === 'pendiente';
+  const estadoFinal = ['pendiente', 'aprobado', 'rechazado'].includes(estado_registro)
+    ? (esAdmin ? estado_registro : (esPendiente ? 'pendiente' : 'aprobado'))
+    : 'aprobado';
+  const activoFinal = estadoFinal === 'aprobado';
 
   let telefonoData;
   if (telefono) {
@@ -72,7 +78,9 @@ export const registrar = async (body, esAdmin = false) => {
       numero: String(docNumero).trim()
     },
     telefono: telefonoData,
-    rol: rolAsignado
+    rol: rolAsignado,
+    estado_registro: estadoFinal,
+    activo: activoFinal
   });
 
   const obj = usuario.toObject();
@@ -90,6 +98,13 @@ export const login = async (body) => {
   const match = await bcrypt.compare(contrasenia, usuario.contrasenia);
   if (!match) throw new HttpError(401, 'Credenciales inválidas');
 
+  if (usuario.estado_registro === 'rechazado') {
+    throw new HttpError(403, 'Tu registro fue rechazado por el administrador.');
+  }
+  if (usuario.estado_registro === 'pendiente' || usuario.activo === false) {
+    throw new HttpError(403, 'Tu cuenta está en revisión (pendiente de aprobación por el administrador).');
+  }
+
   const token = jwt.sign(
     { id: usuario._id, rol: usuario.rol, correo: usuario.correo },
     process.env.JWT_SECRET,
@@ -106,6 +121,29 @@ export const login = async (body) => {
       rol: usuario.rol 
     } 
   };
+};
+
+export const recuperarContrasenia = async (body) => {
+  const { correo, nombre, apellido, nueva_contrasenia } = body || {};
+  if (!correo || !nombre || !apellido || !nueva_contrasenia) {
+    throw new HttpError(400, 'Correo, nombre, apellido y nueva contraseña son obligatorios');
+  }
+  if (String(nueva_contrasenia).length < 6) {
+    throw new HttpError(400, 'La nueva contraseña debe tener al menos 6 caracteres');
+  }
+
+  const usuario = await User.findOne({ correo: String(correo).toLowerCase().trim() });
+  if (!usuario) throw new HttpError(404, 'No se encontró una cuenta con ese correo');
+
+  const nomOk = usuario.nombre.trim().toLowerCase() === String(nombre).trim().toLowerCase();
+  const apeOk = usuario.apellido.trim().toLowerCase() === String(apellido).trim().toLowerCase();
+  if (!nomOk || !apeOk) {
+    throw new HttpError(400, 'Los datos de nombre o apellido no coinciden con la cuenta');
+  }
+
+  usuario.contrasenia = await bcrypt.hash(String(nueva_contrasenia), 10);
+  await usuario.save();
+  return { message: 'Contraseña actualizada correctamente' };
 };
 
 export const perfil = async (id) => {
@@ -128,6 +166,7 @@ export const listar = async (query = {}, requester = null) => {
     filtro.rol = 'vigilante';
   }
   if (query.activo !== undefined) filtro.activo = query.activo === 'true';
+  if (query.estado_registro) filtro.estado_registro = query.estado_registro;
 
   return User.find(filtro).select('-contrasenia').sort({ createdAt: -1 });
 };
@@ -159,6 +198,9 @@ export const actualizar = async (id, body, requester = null) => {
     }
   }
   if (body.activo !== undefined) datos.activo = Boolean(body.activo);
+  if (body.estado_registro && ['pendiente', 'aprobado', 'rechazado'].includes(body.estado_registro)) {
+    datos.estado_registro = body.estado_registro;
+  }
   if (body.rol) {
     const rolNormalizado = validarRolPermitido(body.rol);
     if (requester?.rol === 'supervisor' && rolNormalizado !== 'vigilante') {

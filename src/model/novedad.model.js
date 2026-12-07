@@ -16,6 +16,8 @@ const novedadSchema = new Schema(
       required: true, 
       default: 'Seguridad' 
     },
+    titulo: { type: String, trim: true, maxlength: 150, default: '' },
+    prioridad: { type: String, enum: ['Baja', 'Media', 'Alta'], default: 'Baja' },
     hora_reporte: { type: Date, default: Date.now, required: true },
     descripcion_hechos: { type: String, required: true, trim: true },
     evidencias: [

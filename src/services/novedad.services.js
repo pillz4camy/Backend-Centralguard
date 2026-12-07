@@ -8,7 +8,7 @@ const validarId = (id) => {
 };
 
 export const createNovedadService = async (body) => {
-  const { turno, tipo_novedad, hora_reporte, descripcion_hechos, evidencias, estado } = body || {};
+  const { turno, tipo_novedad, titulo, prioridad, hora_reporte, descripcion_hechos, evidencias, estado } = body || {};
 
   if (!turno || !descripcion_hechos) {
     throw new HttpError(400, 'turno y descripcion_hechos son obligatorios');
@@ -18,10 +18,13 @@ export const createNovedadService = async (body) => {
 
   const tipo = tipo_novedad && TIPOS_NOVEDAD.includes(tipo_novedad) ? tipo_novedad : 'Seguridad';
   const est = estado && ESTADOS_NOVEDAD.includes(estado) ? estado : 'Pendiente';
+  const prio = ['Baja', 'Media', 'Alta'].includes(prioridad) ? prioridad : 'Baja';
 
   const n = await Novedad.create({
     turno,
     tipo_novedad: tipo,
+    titulo: titulo ? String(titulo).trim() : '',
+    prioridad: prio,
     hora_reporte: hora_reporte ? new Date(hora_reporte) : new Date(),
     descripcion_hechos: String(descripcion_hechos).trim(),
     evidencias: Array.isArray(evidencias) ? evidencias : [],
@@ -86,6 +89,8 @@ export const updateNovedadService = async (id, body, parcial = false) => {
     if (!TIPOS_NOVEDAD.includes(body.tipo_novedad)) throw new HttpError(400, 'Tipo de novedad inválido');
     datos.tipo_novedad = body.tipo_novedad;
   }
+  if (body.titulo !== undefined) datos.titulo = String(body.titulo).trim();
+  if (body.prioridad && ['Baja', 'Media', 'Alta'].includes(body.prioridad)) datos.prioridad = body.prioridad;
   if (body.hora_reporte) datos.hora_reporte = new Date(body.hora_reporte);
   if (body.descripcion_hechos !== undefined) datos.descripcion_hechos = String(body.descripcion_hechos).trim();
   if (body.evidencias !== undefined && Array.isArray(body.evidencias)) datos.evidencias = body.evidencias;

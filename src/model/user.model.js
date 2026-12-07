@@ -28,6 +28,11 @@ const userSchema = new Schema(
       enum: ROLES_USUARIO, 
       default: 'vigilante' 
     },
+    estado_registro: {
+      type: String,
+      enum: ['pendiente', 'aprobado', 'rechazado'],
+      default: 'aprobado'
+    },
     activo: { type: Boolean, default: true }
   },
   { 

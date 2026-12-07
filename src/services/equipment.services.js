@@ -16,35 +16,50 @@ export const listar = async (query = {}) => {
   if (query.serial) {
     filtro.serial_unico = String(query.serial).trim().toUpperCase();
   }
-  return Equipment.find(filtro).sort({ createdAt: -1 });
+  if (query.asignado_a) {
+    filtro.asignado_a = validarId(query.asignado_a);
+  }
+  return Equipment.find(filtro)
+    .populate('asignado_a', 'nombre apellido correo')
+    .sort({ createdAt: -1 });
 };
 
 export const obtener = async (id) => {
-  const eq = await Equipment.findById(validarId(id));
+  const eq = await Equipment.findById(validarId(id)).populate('asignado_a', 'nombre apellido correo');
   if (!eq) throw new HttpError(404, 'Equipo no encontrado');
   return eq;
 };
 
 export const crear = async (body) => {
   const nombre_activo = body.nombre_activo || body.nombre;
-  const serial_unico = body.serial_unico || body.serial;
+  const rawSerial = body.serial_unico || body.serial;
+  const serial_unico = rawSerial
+    ? String(rawSerial).trim().toUpperCase()
+    : `ACT-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
   const estado = body.estado || 'Bueno';
   const observaciones = body.observaciones || '';
+  const asignado_a = body.asignado_a ? validarId(body.asignado_a) : null;
+  const asignado_por = asignado_a ? String(body.asignado_por || 'Supervisor').trim() : null;
 
-  if (!nombre_activo || !serial_unico) {
-    throw new HttpError(400, 'nombre_activo y serial_unico son obligatorios');
+  if (!nombre_activo) {
+    throw new HttpError(400, 'nombre_activo es obligatorio');
   }
 
   if (!ESTADOS_EQUIPO.includes(estado)) {
     throw new HttpError(400, `Estado inválido. Opciones: ${ESTADOS_EQUIPO.join(', ')}`);
   }
 
-  return Equipment.create({
+  const eq = await Equipment.create({
     nombre_activo: String(nombre_activo).trim(),
-    serial_unico: String(serial_unico).trim().toUpperCase(),
+    serial_unico,
     estado,
-    observaciones: String(observaciones).trim()
+    observaciones: String(observaciones).trim(),
+    asignado_a,
+    asignado_por,
+    fecha_entrega: asignado_a ? new Date() : null
   });
+
+  return Equipment.findById(eq._id).populate('asignado_a', 'nombre apellido correo');
 };
 
 export const actualizar = async (id, body) => {
@@ -57,8 +72,16 @@ export const actualizar = async (id, body) => {
     datos.estado = body.estado;
   }
   if (body.observaciones !== undefined) datos.observaciones = String(body.observaciones).trim();
+  if (body.asignado_a !== undefined) {
+    datos.asignado_a = body.asignado_a ? validarId(body.asignado_a) : null;
+    datos.fecha_entrega = datos.asignado_a ? new Date() : null;
+  }
+  if (body.asignado_por !== undefined) {
+    datos.asignado_por = body.asignado_por ? String(body.asignado_por).trim() : null;
+  }
 
-  const eq = await Equipment.findByIdAndUpdate(id, datos, { new: true, runValidators: true });
+  const eq = await Equipment.findByIdAndUpdate(id, datos, { new: true, runValidators: true })
+    .populate('asignado_a', 'nombre apellido correo');
   if (!eq) throw new HttpError(404, 'Equipo no encontrado');
   return eq;
 };

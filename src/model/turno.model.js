@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-export const ESTADOS_TURNO = ['activo', 'finalizado', 'cancelado'];
+export const ESTADOS_TURNO = ['programado', 'aceptado', 'activo', 'terminado', 'finalizado', 'cerrado', 'cancelado'];
 
 const turnoSchema = new Schema(
   {
@@ -22,8 +22,15 @@ const turnoSchema = new Schema(
     fecha: { type: Date, required: true, default: Date.now },
     hora_inicio: { type: Date, required: true, default: Date.now },
     hora_fin: { type: Date, default: null },
-    estado: { type: String, enum: ESTADOS_TURNO, default: 'activo' },
-    observaciones: { type: String, trim: true }
+    estado: { type: String, enum: ESTADOS_TURNO, default: 'programado' },
+    observaciones: { type: String, trim: true },
+    asignado_por: { type: String, trim: true, default: null },
+    fecha_aceptacion: { type: Date, default: null },
+    fecha_terminado: { type: Date, default: null },
+    nota_terminado: { type: String, trim: true, default: null },
+    fecha_cierre: { type: Date, default: null },
+    cerrado_por: { type: String, trim: true, default: null },
+    observacion_cierre: { type: String, trim: true, default: null }
   },
   { 
     collection: 'turnos', 

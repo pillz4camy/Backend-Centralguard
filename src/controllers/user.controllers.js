@@ -7,6 +7,8 @@ export const registrar = async (req, res) => {
 
 export const login = async (req, res) => res.status(200).json(await service.login(req.body));
 
+export const recuperar = async (req, res) => res.status(200).json(await service.recuperarContrasenia(req.body));
+
 export const perfil = async (req, res) => res.status(200).json(await service.perfil(req.user.id || req.user.idusuario));
 
 export const listar = async (req, res) => res.status(200).json(await service.listar(req.query, req.user));

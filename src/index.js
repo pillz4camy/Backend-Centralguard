@@ -16,6 +16,9 @@ import pedidoRouter from './routers/pedido.routers.js';
 import equipmentRouter from './routers/equipment.routers.js';
 import conjuntoRouter from './routers/conjunto.routers.js';
 import registroAccesoRouter from './routers/registro_acceso.routers.js';
+import parqueaderoRouter from './routers/parqueadero.routers.js';
+import mensajeRouter from './routers/mensaje.routers.js';
+import advertenciaRouter from './routers/advertencia.routers.js';
 import docsRouter from './routers/docs.routers.js';
 
 if (!process.env.JWT_SECRET) { 
@@ -24,7 +27,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
-const origins = (process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map((s) => s.trim());
+const origins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173').split(',').map((s) => s.trim());
 
 app.use(cors({
   origin: (origin, cb) => (!origin || origins.includes(origin) ? cb(null, true) : cb(new HttpError(403, 'Origen no permitido'))),
@@ -63,6 +66,9 @@ app.use('/api/registros-acceso', registroAccesoRouter);
 app.use('/api/novedades', novedadRouter);
 app.use('/api/objetos-perdidos', objetoRouter);
 app.use('/api/pedidos', pedidoRouter);
+app.use('/api/parqueaderos', parqueaderoRouter);
+app.use('/api/mensajes', mensajeRouter);
+app.use('/api/advertencias', advertenciaRouter);
 
 app.use(notFound);
 app.use(errorHandler);
